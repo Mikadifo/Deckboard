@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BiSolidEdit } from 'react-icons/bi'
-import { FiRefreshCw } from 'react-icons/fi'
-import { IoIosArrowDropdownCircle } from 'react-icons/io'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import DeviceConnection from './components/DeviceConnection'
