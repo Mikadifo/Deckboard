@@ -77,6 +77,7 @@ function DeviceConnection({
           </button>
         ) : (
           <button
+            type="button"
             onClick={onConnect}
             disabled={!selectedPort || loading}
             className="w-fit flex bg-s-purple rounded-xl font-bold text-base py-2 px-3 cursor-pointer"

@@ -31,14 +31,18 @@ function EditActionForm({
     return
   }
 
+  const actionTypes = ['none', 'open-url', 'launch-app', 'type-text', 'play-sound', 'run-command']
+
   const [actionName, setActionName] = useState<string>('')
   const [actionValue, setActionValue] = useState<string>('')
   const [actionProcess, setActionProcess] = useState<string>('')
+  const [actionType, setActionType] = useState<string>('none')
 
   useEffect(() => {
     setActionName(actions[selectedButton.id].label)
     setActionValue(actions[selectedButton.id].value)
     setActionProcess(actions[selectedButton.id].process || '')
+    setActionType(actions[selectedButton.id].type)
   }, [selectedButton, actions])
 
   return (
@@ -65,7 +69,16 @@ function EditActionForm({
                   required
                   className="w-full bg-s-gray-2 px-4 py-2 text-base rounded-xl flex justify-between outline-none appearance-none pr-10"
                 >
-                  <option value="">Test</option>
+                  {actionTypes.map((type) => (
+                    <option
+                      key={type}
+                      value={type}
+                      selected={actionType === type}
+                      onChange={({ target }) => setActionType(target.value)}
+                    >
+                      {type}
+                    </option>
+                  ))}
                 </select>
 
                 <IoIosArrowDropdownCircle className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none size-4" />
