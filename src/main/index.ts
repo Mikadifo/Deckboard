@@ -1,0 +1,247 @@
+import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { execFile } from 'node:child_process'
+import { join } from 'node:path'
+import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import icon from '../../resources/icon.png?asset'
+import { SerialPort } from 'serialport'
+import { ReadlineParser } from '@serialport/parser-readline'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+
+interface ButtonAction {
+  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
+  label: string
+  value: string
+}
+
+interface ActionsConfig {
+  actions: Record<string, ButtonAction>
+}
+
+const defaultActions: ActionsConfig = {
+  actions: {
+    BUTTON_1: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_2: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_3: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_4: { type: 'none', label: 'Undefined', value: '' }
+  }
+}
+
+let mainWindow: BrowserWindow | null = null
+let activePort: SerialPort | null = null
+
+async function loadActionsConfig(): Promise<ActionsConfig> {
+  const userDataPath = app.getPath('userData')
+  const actionsFile = join(userDataPath, 'actions.json')
+
+  console.log('Actions config path:', actionsFile)
+
+  await mkdir(userDataPath, { recursive: true })
+
+  try {
+    const content = await readFile(actionsFile, 'utf-8')
+    const config = JSON.parse(content) as ActionsConfig
+
+    console.log('Loaded actions:', config)
+
+    return config
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error
+    }
+
+    await writeFile(actionsFile, JSON.stringify(defaultActions, null, 2), 'utf-8')
+
+    console.log('Created default actions file')
+
+    return defaultActions
+  }
+}
+
+function openUrl(url: string): Promise<void> {
+  if (process.env.WSL_DISTRO_NAME) {
+    return new Promise((resolve, reject) => {
+      execFile('cmd.exe', ['/c', 'start', '', url], (error) => {
+        if (error) reject(error)
+        else resolve()
+      })
+    })
+  }
+
+  return shell.openExternal(url)
+}
+
+async function executeButtonAction(buttonId: string): Promise<void> {
+  try {
+    console.log('Executing button:', buttonId)
+
+    const config = await loadActionsConfig()
+    const action = config.actions[buttonId]
+
+    console.log('Action found:', action)
+
+    if (!action || action.type === 'none') return
+
+    switch (action.type) {
+      case 'open-url':
+        if (!/^https?:\/\//i.test(action.value)) {
+          throw new Error('Invalid URL')
+        }
+
+        console.log('Opening URL:', action.value)
+
+        await openUrl(action.value)
+        console.log('URL opened successfully')
+        break
+
+      default:
+        console.log(`Action type "${action.type}" is not implemented yet`)
+    }
+  } catch (error) {
+    console.error(`Failed to execute ${buttonId}:`, error)
+  }
+}
+
+// Send events from Electron to React
+function sendToRenderer(channel: string, data: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, data)
+  }
+}
+
+// Create the application window
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1100,
+    height: 750,
+    show: false,
+    autoHideMenuBar: true,
+    ...(process.platform === 'linux' ? { icon } : {}),
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+
+  mainWindow.on('ready-to-show', () => {
+    mainWindow?.show()
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  mainWindow.webContents.setWindowOpenHandler((details) => {
+    shell.openExternal(details.url)
+    return { action: 'deny' }
+  })
+
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  } else {
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+}
+
+// List available serial devices
+ipcMain.handle('serial:list', async () => {
+  return await SerialPort.list()
+})
+
+// Connect to Arduino
+ipcMain.handle('serial:connect', async (_, path: string) => {
+  if (activePort?.isOpen) {
+    await new Promise<void>((resolve, reject) => {
+      activePort!.close((error) => {
+        if (error) reject(error)
+        else resolve()
+      })
+    })
+  }
+
+  const port = new SerialPort({
+    path,
+    baudRate: 9600,
+    autoOpen: false
+  })
+
+  const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }))
+
+  port.on('error', (error) => {
+    sendToRenderer('serial:error', error.message)
+  })
+
+  parser.on('data', (data: string) => {
+    const command = data.trim()
+
+    if (command.startsWith('BUTTON_')) {
+      sendToRenderer('serial:button', command)
+      console.log('Button pressed:', command)
+
+      void executeButtonAction(command)
+    }
+  })
+
+  return await new Promise((resolve, reject) => {
+    port.open((error) => {
+      if (error) {
+        reject(error.message)
+        return
+      }
+
+      activePort = port
+      sendToRenderer('serial:status', 'connected')
+
+      resolve({ success: true, path })
+    })
+  })
+})
+
+// Disconnect Arduino
+ipcMain.handle('serial:disconnect', async () => {
+  if (!activePort?.isOpen) {
+    return { success: true }
+  }
+
+  return await new Promise((resolve, reject) => {
+    activePort!.close((error) => {
+      if (error) {
+        reject(error.message)
+        return
+      }
+
+      activePort = null
+      sendToRenderer('serial:status', 'disconnected')
+      resolve({ success: true })
+    })
+  })
+})
+
+ipcMain.handle('actions:get', async () => {
+  return await loadActionsConfig()
+})
+
+app.whenReady().then(() => {
+  electronApp.setAppUserModelId('com.deckboard')
+
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
+
+  createWindow()
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('before-quit', () => {
+  if (activePort?.isOpen) {
+    activePort.close()
+  }
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit()
+  }
+})
