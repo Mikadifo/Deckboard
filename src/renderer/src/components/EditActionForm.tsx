@@ -1,4 +1,4 @@
-import { Dispatch, SetStateAction } from 'react'
+import { Dispatch, SetStateAction, useEffect, useState } from 'react'
 import { IoIosArrowDropdownCircle } from 'react-icons/io'
 
 interface DeckboardButton {
@@ -7,21 +7,50 @@ interface DeckboardButton {
   name: string
 }
 
+interface ButtonAction {
+  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
+  label: string
+  value: string
+  process?: string
+}
+
 interface EditActionFormProps {
   buttons: DeckboardButton[]
   selectedButton: DeckboardButton | null
   setSelectedButton: Dispatch<SetStateAction<DeckboardButton | null>>
+  actions: Record<string, ButtonAction>
 }
 
-function EditActionForm({ buttons, selectedButton, setSelectedButton }: EditActionFormProps) {
+function EditActionForm({
+  buttons,
+  selectedButton,
+  setSelectedButton,
+  actions
+}: EditActionFormProps) {
+  if (selectedButton === null) {
+    return
+  }
+
+  const [actionName, setActionName] = useState<string>('')
+  const [actionValue, setActionValue] = useState<string>('')
+  const [actionProcess, setActionProcess] = useState<string>('')
+
+  useEffect(() => {
+    setActionName(actions[selectedButton.id].label)
+    setActionValue(actions[selectedButton.id].value)
+    setActionProcess(actions[selectedButton.id].process || '')
+  }, [selectedButton, actions])
+
   return (
-    <section className="flex bg-s-gray w-full gap-12 rounded-xl p-4" hidden={!selectedButton}>
+    <section className="flex bg-s-gray w-full gap-12 rounded-xl p-4">
       <form className="flex flex-col gap-8 w-full">
         <div className="flex flex-col gap-6">
           <div className="flex gap-6">
             <label className="flex flex-col gap-2 w-full">
               <span className="text-lg font-bold">Action Name</span>
               <input
+                value={actionName}
+                onChange={({ target }) => setActionName(target.value)}
                 type="text"
                 placeholder="Open Chrome"
                 className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
@@ -44,15 +73,30 @@ function EditActionForm({ buttons, selectedButton, setSelectedButton }: EditActi
             </label>
           </div>
 
-          <label className="flex flex-col gap-2">
-            <span className="text-lg font-bold">Action Value</span>
-            <input
-              type="text"
-              placeholder="C://../../Chrome.lnk"
-              className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
-              required
-            />
-          </label>
+          <div className="flex gap-6">
+            <label className="flex flex-col gap-2 w-full">
+              <span className="text-lg font-bold">Action Value</span>
+              <input
+                type="text"
+                value={actionValue}
+                onChange={({ target }) => setActionValue(target.value)}
+                placeholder="C://../../Chrome.lnk"
+                className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
+                required
+              />
+            </label>
+
+            <label className="flex flex-col gap-2 w-full">
+              <span className="text-lg font-bold">Action Process</span>
+              <input
+                type="text"
+                value={actionProcess}
+                onChange={({ target }) => setActionProcess(target.value)}
+                placeholder="Chrome"
+                className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="flex gap-8 font-bold">
@@ -75,8 +119,8 @@ function EditActionForm({ buttons, selectedButton, setSelectedButton }: EditActi
           {buttons.map((button) => (
             <button
               key={button.id}
-              className={`size-6 rounded-sm ${button.id === selectedButton?.id ? 'bg-s-green' : 'cursor-pointer bg-s-gray-2'}`}
-              onClick={() => button.id !== selectedButton?.id && setSelectedButton(button)}
+              className={`size-6 rounded-sm ${button.id === selectedButton.id ? 'bg-s-green' : 'cursor-pointer bg-s-gray-2'}`}
+              onClick={() => button.id !== selectedButton.id && setSelectedButton(button)}
             />
           ))}
         </div>

@@ -8,10 +8,17 @@ interface DeckboardButton {
   name: string
 }
 
+interface ButtonAction {
+  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
+  label: string
+  value: string
+  process?: string
+}
+
 interface DeckboardProps {
   buttons: DeckboardButton[]
   activeButton: string
-  actions: Record<string, { label: string }>
+  actions: Record<string, ButtonAction>
 }
 
 function Deckboard({ buttons, activeButton, actions }: DeckboardProps): React.JSX.Element {
@@ -54,6 +61,7 @@ function Deckboard({ buttons, activeButton, actions }: DeckboardProps): React.JS
         selectedButton={selectedButton}
         setSelectedButton={setSelectedButton}
         buttons={buttons}
+        actions={actions}
       />
     </div>
   )
