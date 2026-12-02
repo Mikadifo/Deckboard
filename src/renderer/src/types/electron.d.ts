@@ -4,6 +4,7 @@ interface ButtonAction {
   type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
   label: string
   value: string
+  process?: string
 }
 
 interface ActionsConfig {

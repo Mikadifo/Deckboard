@@ -11,6 +11,7 @@ interface ButtonAction {
   type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
   label: string
   value: string
+  process?: string
 }
 
 interface ActionsConfig {
@@ -83,14 +84,15 @@ async function executeButtonAction(buttonId: string): Promise<void> {
 
     switch (action.type) {
       case 'open-url':
-        if (!/^https?:\/\//i.test(action.value)) {
-          throw new Error('Invalid URL')
-        }
-
-        console.log('Opening URL:', action.value)
-
         await openUrl(action.value)
-        console.log('URL opened successfully')
+        break
+
+      case 'launch-app':
+        await launchApp(action.value, action.process ?? '')
+        break
+
+      case 'type-text':
+        await typeText(action.value)
         break
 
       default:
@@ -99,6 +101,209 @@ async function executeButtonAction(buttonId: string): Promise<void> {
   } catch (error) {
     console.error(`Failed to execute ${buttonId}:`, error)
   }
+}
+
+function launchApp(shortcutPath: string, processName: string): Promise<void> {
+  const escapedPath = shortcutPath.replace(/'/g, "''")
+  const escapedProcess = processName.replace(/'/g, "''")
+
+  const script = `
+    $ErrorActionPreference = 'Stop'
+
+    $processName = '${escapedProcess}'
+    $shortcut = '${escapedPath}'
+
+    $existing = Get-Process -Name $processName -ErrorAction SilentlyContinue |
+      Where-Object { $_.MainWindowHandle -ne 0 } |
+      Select-Object -First 1
+
+    if ($existing) {
+      Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+
+public class WindowManager {
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+}
+"@
+
+      $handle = $existing.MainWindowHandle
+
+      # Restore only if minimized
+      $isMinimized = [WindowManager]::IsIconic($handle)
+
+      if ($isMinimized) {
+          [WindowManager]::ShowWindowAsync($handle, 9) | Out-Null
+      }
+
+      Start-Sleep -Milliseconds 200
+
+      # Bring the existing window to the foreground
+      $activated = [WindowManager]::SetForegroundWindow($handle)
+
+      if (-not $activated) {
+        Write-Output 'Windows denied foreground activation'
+      }
+    } else {
+      Start-Process -FilePath $shortcut
+    }
+  `
+
+  return new Promise((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(new Error(stderr || error.message))
+          return
+        }
+
+        if (stdout.trim()) {
+          console.log(stdout)
+        }
+
+        resolve()
+      }
+    )
+  })
+}
+
+function typeText(text: string): Promise<void> {
+  const encodedText = Buffer.from(text, 'utf-8').toString('base64')
+
+  const script = `
+    $text = [System.Text.Encoding]::UTF8.GetString(
+      [Convert]::FromBase64String('${encodedText}')
+    )
+
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+
+public class DeckboardKeyboard
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT
+    {
+        public uint type;
+        public InputUnion U;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct InputUnion
+    {
+        [FieldOffset(0)]
+        public KEYBDINPUT ki;
+
+        [FieldOffset(0)]
+        public MOUSEINPUT mi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern uint SendInput(
+        uint nInputs,
+        INPUT[] pInputs,
+        int cbSize
+    );
+
+    public static void TypeText(string text)
+    {
+        const uint KEYEVENTF_UNICODE = 0x0004;
+        const uint KEYEVENTF_KEYUP = 0x0002;
+
+        INPUT[] inputs = new INPUT[text.Length * 2];
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            inputs[i * 2] = new INPUT
+            {
+                type = 1,
+                U = new InputUnion
+                {
+                    ki = new KEYBDINPUT
+                    {
+                        wScan = text[i],
+                        dwFlags = KEYEVENTF_UNICODE
+                    }
+                }
+            };
+
+            inputs[i * 2 + 1] = new INPUT
+            {
+                type = 1,
+                U = new InputUnion
+                {
+                    ki = new KEYBDINPUT
+                    {
+                        wScan = text[i],
+                        dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+                    }
+                }
+            };
+        }
+
+        uint sent = SendInput(
+            (uint)inputs.Length,
+            inputs,
+            Marshal.SizeOf(typeof(INPUT))
+        );
+
+        if (sent != inputs.Length)
+        {
+            throw new System.ComponentModel.Win32Exception(
+                Marshal.GetLastWin32Error()
+            );
+        }
+    }
+}
+"@
+
+    [DeckboardKeyboard]::TypeText($text)
+  `
+
+  return new Promise((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(new Error(stderr || error.message))
+          return
+        }
+
+        resolve()
+      }
+    )
+  })
 }
 
 // Send events from Electron to React
