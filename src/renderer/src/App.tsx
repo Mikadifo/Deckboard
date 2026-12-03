@@ -135,7 +135,12 @@ function App(): React.JSX.Element {
         onDisconnect={() => void handleDisconnect()}
       />
 
-      <Deckboard buttons={BUTTONS} activeButton={activeButton} actions={actions} />
+      <Deckboard
+        buttons={BUTTONS}
+        activeButton={activeButton}
+        actions={actions}
+        setActions={setActions}
+      />
 
       <div className="w-full h-px bg-s-gray rounded-full" />
 

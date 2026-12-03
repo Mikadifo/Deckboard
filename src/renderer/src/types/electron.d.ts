@@ -1,6 +1,6 @@
 import type { ElectronAPI } from '@electron-toolkit/preload'
 
-interface ButtonAction {
+export interface ButtonAction {
   type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
   label: string
   value: string
@@ -34,7 +34,26 @@ declare global {
         onStatusChanged: (callback: (status: string) => void) => () => void
         onError: (callback: (error: string) => void) => () => void
       }
-      actions: { get: () => Promise<ActionsConfig> }
+      actions: {
+        get: () => Promise<ActionsConfig>
+        update: (
+          buttonId: string,
+          action: {
+            type: string
+            label: string
+            value: string
+          }
+        ) => Promise<{
+          actions: Record<
+            string,
+            {
+              type: string
+              label: string
+              value: string
+            }
+          >
+        }>
+      }
     }
   }
 }

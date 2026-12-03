@@ -1,6 +1,7 @@
 import { BiSolidEdit } from 'react-icons/bi'
 import EditActionForm from './EditActionForm'
-import { useState } from 'react'
+import { Dispatch, SetStateAction, useState } from 'react'
+import { ButtonAction } from '@renderer/types/electron'
 
 interface DeckboardButton {
   id: string
@@ -8,20 +9,19 @@ interface DeckboardButton {
   name: string
 }
 
-interface ButtonAction {
-  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
-  label: string
-  value: string
-  process?: string
-}
-
 interface DeckboardProps {
   buttons: DeckboardButton[]
   activeButton: string
   actions: Record<string, ButtonAction>
+  setActions: Dispatch<SetStateAction<Record<string, ButtonAction>>>
 }
 
-function Deckboard({ buttons, activeButton, actions }: DeckboardProps): React.JSX.Element {
+function Deckboard({
+  buttons,
+  activeButton,
+  actions,
+  setActions
+}: DeckboardProps): React.JSX.Element {
   const [selectedButton, setSelectedButton] = useState<DeckboardButton | null>(null)
 
   return (
@@ -62,6 +62,7 @@ function Deckboard({ buttons, activeButton, actions }: DeckboardProps): React.JS
         setSelectedButton={setSelectedButton}
         buttons={buttons}
         actions={actions}
+        setActions={setActions}
       />
     </div>
   )

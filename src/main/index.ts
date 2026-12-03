@@ -6,13 +6,7 @@ import icon from '../../resources/icon.png?asset'
 import { SerialPort } from 'serialport'
 import { ReadlineParser } from '@serialport/parser-readline'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-
-interface ButtonAction {
-  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
-  label: string
-  value: string
-  process?: string
-}
+import { ButtonAction } from './../renderer/src/types/electron.d'
 
 interface ActionsConfig {
   actions: Record<string, ButtonAction>
@@ -424,6 +418,21 @@ ipcMain.handle('serial:disconnect', async () => {
 ipcMain.handle('actions:get', async () => {
   return await loadActionsConfig()
 })
+
+ipcMain.handle(
+  'actions:update',
+  async (_event, buttonId: string, action: ButtonAction): Promise<ActionsConfig> => {
+    const config = await loadActionsConfig()
+
+    config.actions[buttonId] = action
+
+    const actionsPath = join(app.getPath('userData'), 'actions.json')
+
+    await writeFile(actionsPath, JSON.stringify(config, null, 2), 'utf-8')
+
+    return config
+  }
+)
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.deckboard')

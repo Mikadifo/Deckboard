@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import { ButtonAction } from './../renderer/src/types/electron.d'
 
 const api = {
   serial: {
@@ -47,7 +48,9 @@ const api = {
   },
 
   actions: {
-    get: () => ipcRenderer.invoke('actions:get')
+    get: () => ipcRenderer.invoke('actions:get'),
+    update: (buttonId: string, action: ButtonAction) =>
+      ipcRenderer.invoke('actions:update', buttonId, action)
   }
 }
 

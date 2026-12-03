@@ -1,4 +1,5 @@
-import { Dispatch, SetStateAction, useEffect, useState } from 'react'
+import { ButtonAction } from '@renderer/types/electron'
+import { Dispatch, FormEvent, SetStateAction, useEffect, useState } from 'react'
 import { IoIosArrowDropdownCircle } from 'react-icons/io'
 
 interface DeckboardButton {
@@ -7,25 +8,20 @@ interface DeckboardButton {
   name: string
 }
 
-interface ButtonAction {
-  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
-  label: string
-  value: string
-  process?: string
-}
-
 interface EditActionFormProps {
   buttons: DeckboardButton[]
   selectedButton: DeckboardButton | null
   setSelectedButton: Dispatch<SetStateAction<DeckboardButton | null>>
   actions: Record<string, ButtonAction>
+  setActions: Dispatch<SetStateAction<Record<string, ButtonAction>>>
 }
 
 function EditActionForm({
   buttons,
   selectedButton,
   setSelectedButton,
-  actions
+  actions,
+  setActions
 }: EditActionFormProps) {
   if (selectedButton === null) {
     return
@@ -45,9 +41,27 @@ function EditActionForm({
     setActionType(actions[selectedButton.id].type)
   }, [selectedButton, actions])
 
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const updatedAction = {
+      label: actionName,
+      type: actionType,
+      value: actionValue,
+      process: actionProcess
+    }
+
+    try {
+      const config = await window.api.actions.update(selectedButton.id, updatedAction)
+      setActions(config.actions)
+    } catch (error) {
+      console.error('Failed to save action:', error)
+    }
+  }
+
   return (
     <section className="flex bg-s-gray w-full gap-12 rounded-xl p-4">
-      <form className="flex flex-col gap-8 w-full">
+      <form className="flex flex-col gap-8 w-full" onSubmit={handleSubmit}>
         <div className="flex flex-col gap-6">
           <div className="flex gap-6">
             <label className="flex flex-col gap-2 w-full">
