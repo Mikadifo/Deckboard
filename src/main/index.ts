@@ -17,7 +17,11 @@ const defaultActions: ActionsConfig = {
     BUTTON_1: { type: 'none', label: 'Undefined', value: '' },
     BUTTON_2: { type: 'none', label: 'Undefined', value: '' },
     BUTTON_3: { type: 'none', label: 'Undefined', value: '' },
-    BUTTON_4: { type: 'none', label: 'Undefined', value: '' }
+    BUTTON_4: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_5: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_6: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_7: { type: 'none', label: 'Undefined', value: '' },
+    BUTTON_8: { type: 'none', label: 'Undefined', value: '' }
   }
 }
 
