@@ -38,20 +38,9 @@ declare global {
         get: () => Promise<ActionsConfig>
         update: (
           buttonId: string,
-          action: {
-            type: string
-            label: string
-            value: string
-          }
+          ButtonAction
         ) => Promise<{
-          actions: Record<
-            string,
-            {
-              type: string
-              label: string
-              value: string
-            }
-          >
+          actions: Record<ActionsConfig>
         }>
       }
     }

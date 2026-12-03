@@ -81,15 +81,12 @@ function EditActionForm({
               <div className="relative">
                 <select
                   required
+                  value={actionType}
+                  onChange={({ target }) => setActionType(target.value)}
                   className="w-full bg-s-gray-2 px-4 py-2 text-base rounded-xl flex justify-between outline-none appearance-none pr-10"
                 >
                   {actionTypes.map((type) => (
-                    <option
-                      key={type}
-                      value={type}
-                      selected={actionType === type}
-                      onChange={({ target }) => setActionType(target.value)}
-                    >
+                    <option key={type} value={type}>
                       {type}
                     </option>
                   ))}

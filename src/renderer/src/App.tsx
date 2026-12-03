@@ -3,6 +3,7 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import DeviceConnection from './components/DeviceConnection'
 import Deckboard from './components/Deckboard'
+import { ButtonAction } from './types/electron'
 
 interface SerialPortInfo {
   path: string
@@ -21,13 +22,6 @@ const BUTTONS = [
   { id: 'BUTTON_7', number: '04', name: 'Button 4', action: 'Unassigned' },
   { id: 'BUTTON_8', number: '04', name: 'Button 4', action: 'Unassigned' }
 ]
-
-interface ButtonAction {
-  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
-  label: string
-  value: string
-  process?: string
-}
 
 function App(): React.JSX.Element {
   const [ports, setPorts] = useState<SerialPortInfo[]>([])
