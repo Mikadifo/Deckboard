@@ -15,7 +15,11 @@ const BUTTONS = [
   { id: 'BUTTON_1', number: '01', name: 'Button 1', action: 'Unassigned' },
   { id: 'BUTTON_2', number: '02', name: 'Button 2', action: 'Unassigned' },
   { id: 'BUTTON_3', number: '03', name: 'Button 3', action: 'Unassigned' },
-  { id: 'BUTTON_4', number: '04', name: 'Button 4', action: 'Unassigned' }
+  { id: 'BUTTON_4', number: '04', name: 'Button 4', action: 'Unassigned' },
+  { id: 'BUTTON_5', number: '04', name: 'Button 4', action: 'Unassigned' },
+  { id: 'BUTTON_6', number: '04', name: 'Button 4', action: 'Unassigned' },
+  { id: 'BUTTON_7', number: '04', name: 'Button 4', action: 'Unassigned' },
+  { id: 'BUTTON_8', number: '04', name: 'Button 4', action: 'Unassigned' }
 ]
 
 interface ButtonAction {
