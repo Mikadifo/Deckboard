@@ -3,10 +3,9 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { SerialPort } from 'serialport'
-import { ReadlineParser } from '@serialport/parser-readline'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { ButtonAction } from './../renderer/src/types/electron.d'
+import { HID, devicesAsync } from 'node-hid'
 
 interface ActionsConfig {
   actions: Record<string, ButtonAction>
@@ -26,7 +25,7 @@ const defaultActions: ActionsConfig = {
 }
 
 let mainWindow: BrowserWindow | null = null
-let activePort: SerialPort | null = null
+let activeHidDevice: HID | null = null
 
 async function loadActionsConfig(): Promise<ActionsConfig> {
   const userDataPath = app.getPath('userData')
@@ -345,78 +344,100 @@ function createWindow(): void {
   }
 }
 
-// List available serial devices
-ipcMain.handle('serial:list', async () => {
-  return await SerialPort.list()
-})
+// List available USB HID devices
+ipcMain.handle('hid:list', async () => {
+  try {
+    const devices = await devicesAsync()
 
-// Connect to Arduino
-ipcMain.handle('serial:connect', async (_, path: string) => {
-  if (activePort?.isOpen) {
-    await new Promise<void>((resolve, reject) => {
-      activePort!.close((error) => {
-        if (error) reject(error)
-        else resolve()
-      })
-    })
+    return devices
+      .filter(
+        (device) =>
+          device.vendorId === 0x303a &&
+          device.productId === 0x1001 &&
+          device.usagePage === 0xff00 &&
+          device.usage === 0x01
+      )
+      .map((device) => ({
+        path: device.path,
+        vendorId: device.vendorId,
+        productId: device.productId,
+        manufacturer: device.manufacturer,
+        product: device.product,
+        serialNumber: device.serialNumber
+      }))
+  } catch (error) {
+    console.error('HID list error:', error)
+    throw error
   }
-
-  const port = new SerialPort({
-    path,
-    baudRate: 9600,
-    autoOpen: false
-  })
-
-  const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }))
-
-  port.on('error', (error) => {
-    sendToRenderer('serial:error', error.message)
-  })
-
-  parser.on('data', (data: string) => {
-    const command = data.trim()
-
-    if (command.startsWith('BUTTON_')) {
-      sendToRenderer('serial:button', command)
-      console.log('Button pressed:', command)
-
-      void executeButtonAction(command)
-    }
-  })
-
-  return await new Promise((resolve, reject) => {
-    port.open((error) => {
-      if (error) {
-        reject(error.message)
-        return
-      }
-
-      activePort = port
-      sendToRenderer('serial:status', 'connected')
-
-      resolve({ success: true, path })
-    })
-  })
 })
 
-// Disconnect Arduino
-ipcMain.handle('serial:disconnect', async () => {
-  if (!activePort?.isOpen) {
+// Connect to Deckboard HID device
+ipcMain.handle('hid:connect', async (_, path: string) => {
+  try {
+    // Close any previous HID connection
+    if (activeHidDevice) {
+      activeHidDevice.close()
+      activeHidDevice = null
+    }
+
+    const device = new HID(path)
+
+    device.on('data', (data: Buffer) => {
+      const command = data.toString('utf-8').replace(/\0/g, '').trim()
+
+      if (command.startsWith('BUTTON_')) {
+        console.log('HID button pressed:', command)
+
+        sendToRenderer('hid:button', command)
+
+        void executeButtonAction(command)
+      }
+    })
+
+    device.on('error', (error: Error) => {
+      console.error('HID device error:', error)
+
+      sendToRenderer('hid:error', error.message)
+      sendToRenderer('hid:status', 'disconnected')
+
+      activeHidDevice = null
+    })
+
+    activeHidDevice = device
+
+    sendToRenderer('hid:status', 'connected')
+
+    console.log('Deckboard HID connected:', path)
+
+    return { success: true, path }
+  } catch (error) {
+    console.error('HID connection error:', error)
+
+    sendToRenderer('hid:error', String(error))
+
+    throw error
+  }
+})
+
+// Disconnect Deckboard HID device
+ipcMain.handle('hid:disconnect', async () => {
+  if (!activeHidDevice) {
     return { success: true }
   }
 
-  return await new Promise((resolve, reject) => {
-    activePort!.close((error) => {
-      if (error) {
-        reject(error.message)
-        return
-      }
+  try {
+    activeHidDevice.close()
+    activeHidDevice = null
 
-      activePort = null
-      sendToRenderer('serial:status', 'disconnected')
-      resolve({ success: true })
-    })
-  })
+    sendToRenderer('hid:status', 'disconnected')
+
+    console.log('Deckboard HID disconnected')
+
+    return { success: true }
+  } catch (error) {
+    console.error('HID disconnection error:', error)
+    throw error
+  }
 })
 
 ipcMain.handle('actions:get', async () => {
@@ -453,8 +474,9 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', () => {
-  if (activePort?.isOpen) {
-    activePort.close()
+  if (activeHidDevice) {
+    activeHidDevice.close()
+    activeHidDevice = null
   }
 })
 

@@ -3,23 +3,21 @@ import { electronAPI } from '@electron-toolkit/preload'
 import { ButtonAction } from './../renderer/src/types/electron.d'
 
 const api = {
-  serial: {
-    list: () => ipcRenderer.invoke('serial:list'),
+  hid: {
+    list: () => ipcRenderer.invoke('hid:list'),
 
-    connect: (path: string) => ipcRenderer.invoke('serial:connect', path),
+    connect: (path: string) => ipcRenderer.invoke('hid:connect', path),
 
-    disconnect: () => ipcRenderer.invoke('serial:disconnect'),
+    disconnect: () => ipcRenderer.invoke('hid:disconnect'),
 
     onButtonPressed: (callback: (button: string) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, button: string) => {
         callback(button)
       }
 
-      ipcRenderer.on('serial:button', listener)
+      ipcRenderer.on('hid:button', listener)
 
-      return () => {
-        ipcRenderer.removeListener('serial:button', listener)
-      }
+      return () => ipcRenderer.removeListener('hid:button', listener)
     },
 
     onStatusChanged: (callback: (status: string) => void) => {
@@ -27,11 +25,9 @@ const api = {
         callback(status)
       }
 
-      ipcRenderer.on('serial:status', listener)
+      ipcRenderer.on('hid:status', listener)
 
-      return () => {
-        ipcRenderer.removeListener('serial:status', listener)
-      }
+      return () => ipcRenderer.removeListener('hid:status', listener)
     },
 
     onError: (callback: (error: string) => void) => {
@@ -39,31 +35,27 @@ const api = {
         callback(error)
       }
 
-      ipcRenderer.on('serial:error', listener)
+      ipcRenderer.on('hid:error', listener)
 
-      return () => {
-        ipcRenderer.removeListener('serial:error', listener)
-      }
+      return () => ipcRenderer.removeListener('hid:error', listener)
     }
   },
 
   actions: {
     get: () => ipcRenderer.invoke('actions:get'),
+
     update: (buttonId: string, action: ButtonAction) =>
       ipcRenderer.invoke('actions:update', buttonId, action)
   }
 }
 
 if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
-  }
+  contextBridge.exposeInMainWorld('electron', electronAPI)
+  contextBridge.exposeInMainWorld('api', api)
 } else {
   // @ts-ignore
   window.electron = electronAPI
+
   // @ts-ignore
   window.api = api
 }

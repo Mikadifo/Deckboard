@@ -7,15 +7,22 @@ export interface ButtonAction {
   process?: string
 }
 
-interface ActionsConfig {
+export interface ActionsConfig {
   actions: Record<string, ButtonAction>
 }
 
-interface SerialPortInfo {
+export interface HIDInfo {
   path: string
   manufacturer?: string
-  vendorId?: string
-  productId?: string
+  product?: string
+  vendorId: number
+  productId: number
+  serialNumber?: string
+}
+
+export interface HIDConnectionResult {
+  success: boolean
+  path: string
 }
 
 declare global {
@@ -23,25 +30,24 @@ declare global {
     electron: ElectronAPI
 
     api: {
-      serial: {
-        list: () => Promise<SerialPortInfo[]>
-        connect: (path: string) => Promise<{
-          success: boolean
-          path: string
-        }>
+      hid: {
+        list: () => Promise<HIDInfo[]>
+
+        connect: (path: string) => Promise<HIDConnectionResult>
+
         disconnect: () => Promise<{ success: boolean }>
+
         onButtonPressed: (callback: (button: string) => void) => () => void
+
         onStatusChanged: (callback: (status: string) => void) => () => void
+
         onError: (callback: (error: string) => void) => () => void
       }
+
       actions: {
         get: () => Promise<ActionsConfig>
-        update: (
-          buttonId: string,
-          ButtonAction
-        ) => Promise<{
-          actions: Record<ActionsConfig>
-        }>
+
+        update: (buttonId: string, action: ButtonAction) => Promise<ActionsConfig>
       }
     }
   }

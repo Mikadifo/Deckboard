@@ -3,28 +3,21 @@ import Footer from './components/Footer'
 import Header from './components/Header'
 import DeviceConnection from './components/DeviceConnection'
 import Deckboard from './components/Deckboard'
-import { ButtonAction } from './types/electron'
-
-interface SerialPortInfo {
-  path: string
-  manufacturer?: string
-  vendorId?: string
-  productId?: string
-}
+import { ButtonAction, HIDInfo } from './types/electron'
 
 const BUTTONS = [
   { id: 'BUTTON_1', number: '01', name: 'Button 1', action: 'Unassigned' },
   { id: 'BUTTON_2', number: '02', name: 'Button 2', action: 'Unassigned' },
   { id: 'BUTTON_3', number: '03', name: 'Button 3', action: 'Unassigned' },
   { id: 'BUTTON_4', number: '04', name: 'Button 4', action: 'Unassigned' },
-  { id: 'BUTTON_5', number: '04', name: 'Button 4', action: 'Unassigned' },
-  { id: 'BUTTON_6', number: '04', name: 'Button 4', action: 'Unassigned' },
-  { id: 'BUTTON_7', number: '04', name: 'Button 4', action: 'Unassigned' },
-  { id: 'BUTTON_8', number: '04', name: 'Button 4', action: 'Unassigned' }
+  { id: 'BUTTON_5', number: '05', name: 'Button 5', action: 'Unassigned' },
+  { id: 'BUTTON_6', number: '06', name: 'Button 6', action: 'Unassigned' },
+  { id: 'BUTTON_7', number: '07', name: 'Button 7', action: 'Unassigned' },
+  { id: 'BUTTON_8', number: '08', name: 'Button 8', action: 'Unassigned' }
 ]
 
 function App(): React.JSX.Element {
-  const [ports, setPorts] = useState<SerialPortInfo[]>([])
+  const [ports, setPorts] = useState<HIDInfo[]>([])
   const [selectedPort, setSelectedPort] = useState('')
   const [connected, setConnected] = useState(false)
   const [activeButton, setActiveButton] = useState('')
@@ -34,7 +27,7 @@ function App(): React.JSX.Element {
 
   const refreshPorts = useCallback(async () => {
     try {
-      const devices = await window.api.serial.list()
+      const devices = await window.api.hid.list()
       setPorts(devices)
 
       setSelectedPort((current) => {
@@ -58,7 +51,7 @@ function App(): React.JSX.Element {
         setError(String(err))
       })
 
-    const unsubscribeButton = window.api.serial.onButtonPressed((button) => {
+    const unsubscribeButton = window.api.hid.onButtonPressed((button) => {
       setActiveButton(button)
 
       window.setTimeout(() => {
@@ -66,12 +59,15 @@ function App(): React.JSX.Element {
       }, 250)
     })
 
-    const unsubscribeStatus = window.api.serial.onStatusChanged((status) => {
+    const unsubscribeStatus = window.api.hid.onStatusChanged((status) => {
       setConnected(status === 'connected')
-      if (status === 'disconnected') setActiveButton('')
+
+      if (status === 'disconnected') {
+        setActiveButton('')
+      }
     })
 
-    const unsubscribeError = window.api.serial.onError((message) => {
+    const unsubscribeError = window.api.hid.onError((message) => {
       setError(message)
       setConnected(false)
     })
@@ -90,7 +86,7 @@ function App(): React.JSX.Element {
     setError('')
 
     try {
-      await window.api.serial.connect(selectedPort)
+      await window.api.hid.connect(selectedPort)
       setConnected(true)
     } catch (err) {
       setError(String(err))
@@ -105,7 +101,7 @@ function App(): React.JSX.Element {
     setError('')
 
     try {
-      await window.api.serial.disconnect()
+      await window.api.hid.disconnect()
       setConnected(false)
       setActiveButton('')
     } catch (err) {

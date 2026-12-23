@@ -1,15 +1,9 @@
+import { HIDInfo } from '@renderer/types/electron'
 import { FiRefreshCw } from 'react-icons/fi'
 import { IoIosArrowDropdownCircle } from 'react-icons/io'
 
-interface SerialPortInfo {
-  path: string
-  manufacturer?: string
-  vendorId?: string
-  productId?: string
-}
-
 interface DeviceConnectionProps {
-  ports: SerialPortInfo[]
+  ports: HIDInfo[]
   selectedPort: string
   connected: boolean
   loading: boolean

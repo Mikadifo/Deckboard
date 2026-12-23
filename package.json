@@ -26,6 +26,7 @@
     "@serialport/parser-readline": "^13.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "howler": "^2.2.4",
+    "node-hid": "^3.5.0",
     "react-icons": "^5.7.0",
     "serialport": "^13.0.0",
     "tailwindcss": "^4.3.5"
