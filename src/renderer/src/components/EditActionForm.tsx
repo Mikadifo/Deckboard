@@ -27,12 +27,18 @@ function EditActionForm({
     return
   }
 
-  const actionTypes = ['none', 'open-url', 'launch-app', 'type-text', 'play-sound', 'run-command']
+  const actionTypes = [
+    { value: 'none', label: 'None' },
+    { value: 'open-url', label: 'Open URL' },
+    { value: 'launch-app', label: 'Launch Application' },
+    { value: 'type-text', label: 'Type Text' },
+    { value: 'run-command', label: 'PowerShell Command' }
+  ]
 
   const [actionName, setActionName] = useState<string>('')
   const [actionValue, setActionValue] = useState<string>('')
   const [actionProcess, setActionProcess] = useState<string>('')
-  const [actionType, setActionType] = useState<string>('none')
+  const [actionType, setActionType] = useState<ButtonAction['type']>('none')
 
   useEffect(() => {
     setActionName(actions[selectedButton.id].label)
@@ -63,18 +69,56 @@ function EditActionForm({
     <section className="flex bg-s-gray w-full gap-12 rounded-xl p-4">
       <form className="flex flex-col gap-8 w-full" onSubmit={handleSubmit}>
         <div className="flex flex-col gap-6">
+          <label className="flex flex-col gap-2 w-full">
+            <span className="text-lg font-bold">Action Name</span>
+            <input
+              value={actionName}
+              onChange={({ target }) => setActionName(target.value)}
+              type="text"
+              placeholder="Open Google"
+              className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
+              required
+            />
+          </label>
+
           <div className="flex gap-6">
             <label className="flex flex-col gap-2 w-full">
-              <span className="text-lg font-bold">Action Name</span>
-              <input
-                value={actionName}
-                onChange={({ target }) => setActionName(target.value)}
-                type="text"
-                placeholder="Open Chrome"
-                className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
-                required
-              />
+              <span className="text-lg font-bold">
+                {actionType === 'run-command' ? 'PowerShell Command' : 'Action Value'}
+              </span>
+
+              {actionType === 'run-command' ? (
+                <textarea
+                  value={actionValue}
+                  onChange={({ target }) => setActionValue(target.value)}
+                  placeholder={'Get-Process | Where-Object {$_.CPU -gt 100}'}
+                  className="rounded-xl py-2 px-4 bg-s-gray-2 min-h-32 resize-y font-mono"
+                  required
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={actionValue}
+                  onChange={({ target }) => setActionValue(target.value)}
+                  placeholder="C://../../Chrome.lnk"
+                  className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
+                  required
+                />
+              )}
             </label>
+
+            {actionType === 'launch-app' && (
+              <label className="flex flex-col gap-2 w-full">
+                <span className="text-lg font-bold">Action Process</span>
+                <input
+                  type="text"
+                  value={actionProcess}
+                  onChange={({ target }) => setActionProcess(target.value)}
+                  placeholder="Chrome"
+                  className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
+                />
+              </label>
+            )}
 
             <label className="w-full flex flex-col gap-2">
               <span className="text-lg font-bold">Action Type</span>
@@ -82,43 +126,18 @@ function EditActionForm({
                 <select
                   required
                   value={actionType}
-                  onChange={({ target }) => setActionType(target.value)}
+                  onChange={({ target }) => setActionType(target.value as ButtonAction['type'])}
                   className="w-full bg-s-gray-2 px-4 py-2 text-base rounded-xl flex justify-between outline-none appearance-none pr-10"
                 >
-                  {actionTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
+                  {actionTypes.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
                     </option>
                   ))}
                 </select>
 
                 <IoIosArrowDropdownCircle className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none size-4" />
               </div>
-            </label>
-          </div>
-
-          <div className="flex gap-6">
-            <label className="flex flex-col gap-2 w-full">
-              <span className="text-lg font-bold">Action Value</span>
-              <input
-                type="text"
-                value={actionValue}
-                onChange={({ target }) => setActionValue(target.value)}
-                placeholder="C://../../Chrome.lnk"
-                className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
-                required
-              />
-            </label>
-
-            <label className="flex flex-col gap-2 w-full">
-              <span className="text-lg font-bold">Action Process</span>
-              <input
-                type="text"
-                value={actionProcess}
-                onChange={({ target }) => setActionProcess(target.value)}
-                placeholder="Chrome"
-                className="rounded-xl py-2 px-4 pr-10 bg-s-gray-2"
-              />
             </label>
           </div>
         </div>
@@ -128,7 +147,7 @@ function EditActionForm({
             Save
           </button>
           <button
-            type="submit"
+            type="button"
             className="w-full border border-s-white rounded-xl py-2 cursor-pointer"
             onClick={() => setSelectedButton(null)}
           >

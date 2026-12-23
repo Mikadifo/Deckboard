@@ -90,6 +90,10 @@ async function executeButtonAction(buttonId: string): Promise<void> {
         await typeText(action.value)
         break
 
+      case 'run-command':
+        await runPowerShellCommand(action.value)
+        break
+
       default:
         console.log(`Action type "${action.type}" is not implemented yet`)
     }
@@ -163,6 +167,40 @@ public class WindowManager {
 
         if (stdout.trim()) {
           console.log(stdout)
+        }
+
+        resolve()
+      }
+    )
+  })
+}
+
+function runPowerShellCommand(command: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        command
+      ],
+      {
+        windowsHide: true,
+        timeout: 60000,
+        maxBuffer: 1024 * 1024
+      },
+      (error, stdout, stderr) => {
+        if (stdout.trim()) {
+          console.log('PowerShell output:', stdout)
+        }
+
+        if (error) {
+          reject(new Error(stderr.trim() || error.message))
+          return
         }
 
         resolve()

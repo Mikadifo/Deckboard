@@ -1,7 +1,7 @@
 import type { ElectronAPI } from '@electron-toolkit/preload'
 
 export interface ButtonAction {
-  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'play-sound' | 'run-command'
+  type: 'none' | 'open-url' | 'launch-app' | 'type-text' | 'run-command'
   label: string
   value: string
   process?: string
