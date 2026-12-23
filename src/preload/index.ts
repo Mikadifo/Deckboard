@@ -12,12 +12,15 @@ const api = {
 
     onButtonPressed: (callback: (button: string) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, button: string) => {
+        console.log('PRELOAD: Button received:', button)
         callback(button)
       }
 
       ipcRenderer.on('hid:button', listener)
 
-      return () => ipcRenderer.removeListener('hid:button', listener)
+      return () => {
+        ipcRenderer.removeListener('hid:button', listener)
+      }
     },
 
     onStatusChanged: (callback: (status: string) => void) => {

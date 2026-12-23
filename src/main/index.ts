@@ -39,8 +39,6 @@ async function loadActionsConfig(): Promise<ActionsConfig> {
     const content = await readFile(actionsFile, 'utf-8')
     const config = JSON.parse(content) as ActionsConfig
 
-    console.log('Loaded actions:', config)
-
     return config
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -383,11 +381,12 @@ ipcMain.handle('hid:connect', async (_, path: string) => {
     const device = new HID(path)
 
     device.on('data', (data: Buffer) => {
-      const command = data.toString('utf-8').replace(/\0/g, '').trim()
+      // Remove the HID report ID (0x06)
+      const payload = data[0] === 0x06 ? data.subarray(1) : data
+
+      const command = payload.toString('utf-8').replace(/\0/g, '').trim()
 
       if (command.startsWith('BUTTON_')) {
-        console.log('HID button pressed:', command)
-
         sendToRenderer('hid:button', command)
 
         void executeButtonAction(command)
